@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- feat: stream authenticated tagged prover keys into the request's native
+  storage policy and prove from the decoded key without retaining serialized bytes.
+
 - feat: add an explicit per-request ZKIR v3 prover context and an opt-in
   `native-memory` feature for the native mapped parameter provider, while
   retaining the existing proving interface and a heap-only WebAssembly path.

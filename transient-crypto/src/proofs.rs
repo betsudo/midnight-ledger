@@ -490,6 +490,11 @@ pub(crate) enum InnerProverKey<T: Zkir> {
     Uninitialized(Arc<Vec<u8>>),
     Invalid(Arc<Vec<u8>>),
     Initialized(Arc<T::ProverKey>),
+    #[cfg(feature = "native-memory")]
+    PolicyDecoded {
+        key: Arc<T::ProverKey>,
+        policy: ProverConfig,
+    },
 }
 
 impl<T: Zkir + Tagged> Tagged for ProverKey<T> {
@@ -527,6 +532,58 @@ impl<T: Zkir> Serializable for ProverKey<T> {
         let mut writer = Count(0);
         self.inner_serialize(&mut writer).ok();
         (writer.0 as u64).serialized_size() + writer.0
+    }
+}
+
+#[cfg(feature = "native-memory")]
+impl<T: Zkir + Tagged> ProverKey<T> {
+    /// Decodes a complete, authenticated tagged key under a request's storage policy.
+    ///
+    /// The caller supplies trusted bytes from a fixed artifact. The decoded
+    /// key is request-owned and bypasses the lazy serialized-key cache.
+    pub fn read_tagged_with_context(
+        mut reader: impl Read,
+        context: &ProverContext,
+    ) -> Result<Self, ProvingError> {
+        let _phase = context.span("prover_key.read_tagged");
+        if context.is_cancelled() {
+            return Err(midnight_proofs::plonk::ProveWithPolicyError::Cancelled {
+                phase: "prover_key.read_tagged",
+            }
+            .into());
+        }
+        context.config.ensure_supported()?;
+        let expected = format!("{}{}:", serialize::GLOBAL_TAG, Self::tag());
+        let mut tag = vec![0; expected.len()];
+        reader.read_exact(&mut tag)?;
+        if tag != expected.as_bytes() {
+            return Err(
+                io::Error::new(io::ErrorKind::InvalidData, "unexpected tagged prover key").into(),
+            );
+        }
+
+        // The tagged key writer emits a u64 length. A bound on the reader
+        // preserves its framing without allocating a vector of that size.
+        let len = <u64 as Deserializable>::deserialize(&mut reader, 0)?;
+        let mut payload = reader.by_ref().take(len);
+        let raw = T::read_raw_pk_with_policy(&mut payload, &context.config)?;
+        if payload.limit() != 0 || reader.read(&mut [0])? != 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "invalid tagged prover key length",
+            )
+            .into());
+        }
+        if context.is_cancelled() {
+            return Err(midnight_proofs::plonk::ProveWithPolicyError::Cancelled {
+                phase: "prover_key.read_tagged",
+            }
+            .into());
+        }
+        Ok(Self(Arc::new(Mutex::new(InnerProverKey::PolicyDecoded {
+            key: Arc::new(raw),
+            policy: context.config.clone(),
+        }))))
     }
 }
 
@@ -983,6 +1040,41 @@ impl ProofPreimage {
         // The decoded key owns its columns. Release the request's serialized
         // buffers before the much larger proving allocations begin.
         drop(proof_data);
+        self.prove_decoded(rng, params, &ir, prover_key, &verifier_key, context)
+            .await
+    }
+
+    /// Proves with a request-owned key decoded from an authenticated artifact.
+    /// This shares the resolver path's proving and self-verification logic.
+    #[cfg(feature = "native-memory")]
+    pub async fn prove_with_decoded_key<Z: Zkir>(
+        &self,
+        rng: impl Rng + CryptoRng,
+        params: &impl ParamsProverProvider,
+        ir: &Z,
+        prover_key: ProverKey<Z>,
+        verifier_key: &VerifierKey,
+        context: &ProverContext,
+    ) -> Result<(Proof, Vec<Option<usize>>), ProvingError> {
+        self.prove_decoded(rng, params, ir, prover_key, verifier_key, Some(context))
+            .await
+    }
+
+    async fn prove_decoded<Z: Zkir>(
+        &self,
+        rng: impl Rng + CryptoRng,
+        params: &impl ParamsProverProvider,
+        ir: &Z,
+        prover_key: ProverKey<Z>,
+        verifier_key: &VerifierKey,
+        context: Option<&ProverContext>,
+    ) -> Result<(Proof, Vec<Option<usize>>), ProvingError> {
+        if context.is_some_and(ProverContext::is_cancelled) {
+            return Err(midnight_proofs::plonk::ProveWithPolicyError::Cancelled {
+                phase: "preimage.prove_decoded",
+            }
+            .into());
+        }
         let (proof, pis, pi_skips) = match context {
             Some(context) => {
                 ir.prove_with_context(rng, params, prover_key, self, context)

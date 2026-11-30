@@ -94,6 +94,33 @@ fn lock_with_context<'a, T>(
 }
 
 impl<T: Zkir> InnerProverKey<T> {
+    fn initialized_for_policy(
+        &self,
+        requested: &ProverConfig,
+        context: Option<&ProverContext>,
+    ) -> Result<Option<Arc<T::ProverKey>>, ProvingError> {
+        let key = match self {
+            Self::Uninitialized(_) => return Ok(None),
+            Self::Invalid(_) => return Err(anyhow::anyhow!("known invalid prover key")),
+            Self::Initialized(key) if !requested.map_prover_key => key,
+            Self::Initialized(_) => {
+                return Err(anyhow::anyhow!(
+                    "mapped memory policy requires a serialized prover key"
+                ));
+            }
+            #[cfg(feature = "native-memory")]
+            Self::PolicyDecoded { key, policy } if policy == requested => key,
+            #[cfg(feature = "native-memory")]
+            Self::PolicyDecoded { .. } => {
+                return Err(anyhow::anyhow!(
+                    "the decoded prover key requires its preparation policy"
+                ));
+            }
+        };
+        check_key_cancelled(context, "prover_key.init")?;
+        Ok(Some(key.clone()))
+    }
+
     fn try_cache(&mut self) {
         let hash = match self {
             InnerProverKey::Uninitialized(data) => persistent_hash(&data[..]),
@@ -128,6 +155,12 @@ impl<T: Zkir> ProverKey<T> {
             }
             InnerProverKey::Invalid(_) => {
                 return Err(anyhow::anyhow!("known invalid verifier key"));
+            }
+            #[cfg(feature = "native-memory")]
+            InnerProverKey::PolicyDecoded { .. } => {
+                return Err(anyhow::anyhow!(
+                    "the decoded prover key requires its preparation policy"
+                ));
             }
             InnerProverKey::Uninitialized(data) => data.clone(),
         };
@@ -190,23 +223,13 @@ impl<T: Zkir> ProverKey<T> {
         // request for this key uninterruptible while the builder is busy.
         let data = {
             let mutex = lock_with_context(&self.0, context, "prover_key.lock")?;
-            match &*mutex {
-                InnerProverKey::Uninitialized(data) => data.clone(),
-                InnerProverKey::Invalid(_) => {
-                    return Err(anyhow::anyhow!("known invalid prover key"));
-                }
-                InnerProverKey::Initialized(key) => {
-                    // Coset policy is applied during proving and does not
-                    // change key storage. Only key mapping needs raw bytes.
-                    if policy.map_prover_key {
-                        return Err(anyhow::anyhow!(
-                            "mapped memory policy requires a serialized prover key"
-                        ));
-                    }
-                    check_key_cancelled(context, "prover_key.init")?;
-                    return Ok(key.clone());
-                }
+            if let Some(key) = mutex.initialized_for_policy(policy, context)? {
+                return Ok(key);
             }
+            let InnerProverKey::Uninitialized(data) = &*mutex else {
+                unreachable!("only an uninitialized key requires decoding");
+            };
+            data.clone()
         };
         let hash = persistent_hash(&data[..]);
         if let Ok(mut cache) = PK_POLICY_CACHE.lock()
@@ -229,20 +252,8 @@ impl<T: Zkir> ProverKey<T> {
         // the global gate. Recheck under the key lock and hold it only for the
         // reader, preserving the old exclusion with legacy `init()`.
         let mutex = lock_with_context(&self.0, context, "prover_key.lock")?;
-        match &*mutex {
-            InnerProverKey::Uninitialized(_) => {}
-            InnerProverKey::Invalid(_) => {
-                return Err(anyhow::anyhow!("known invalid prover key"));
-            }
-            InnerProverKey::Initialized(key) => {
-                if policy.map_prover_key {
-                    return Err(anyhow::anyhow!(
-                        "mapped memory policy requires a serialized prover key"
-                    ));
-                }
-                check_key_cancelled(context, "prover_key.init")?;
-                return Ok(key.clone());
-            }
+        if let Some(key) = mutex.initialized_for_policy(policy, context)? {
+            return Ok(key);
         }
         let key = Arc::new(T::read_raw_pk_with_policy(&data[..], policy)?);
         drop(mutex);
@@ -334,6 +345,8 @@ impl<T: Zkir> ProverKey<T> {
                 Ok(())
             }
             InnerProverKey::Initialized(key) => T::write_raw_pk(&mut writer, key),
+            #[cfg(feature = "native-memory")]
+            InnerProverKey::PolicyDecoded { key, .. } => T::write_raw_pk(&mut writer, key),
         }
     }
 }
