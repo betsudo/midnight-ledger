@@ -250,3 +250,83 @@ async fn release_v3_fixture_proves_over_http_with_request_context() {
     vk.verify(&verifier_params, &proof, public_inputs.into_iter())
         .expect("verify HTTP proof with official k4 parameters");
 }
+
+#[cfg(feature = "native-memory")]
+#[actix_web::test]
+async fn release_v3_streamed_key_retains_policy_and_verifies() {
+    use midnight_proofs::config::{CancelToken, ProverConfig, ProverContext};
+    use rand::{SeedableRng, rngs::StdRng};
+    use transient_crypto::proofs::{ParamsProverProvider, ProverKey};
+
+    struct StagedParams(ParamsProver);
+    impl ParamsProverProvider for StagedParams {
+        async fn get_params(&self, k: u8) -> std::io::Result<ParamsProver> {
+            assert_eq!(k, 4);
+            Ok(self.0.clone())
+        }
+    }
+
+    let read = |path| std::fs::read(format!("{FIXTURE}/{path}")).expect("read release fixture");
+    let portable = read("params.bin");
+    let params = StagedParams(ParamsProver::read(portable.as_slice()).expect("read proving SRS"));
+    let verifier = ParamsVerifier::read_staged_portable(std::io::Cursor::new(&portable), 4)
+        .expect("read portable verifier SRS");
+    let preimage: ProofPreimage =
+        tagged_deserialize(read("preimage.bin").as_slice()).expect("read preimage");
+    let key: VerifierKey =
+        tagged_deserialize(read("keys/minimal.verifier").as_slice()).expect("read verifier key");
+    let ir = zkir_v3::IrSource::load(read("zkir/minimal.zkir").as_slice()).expect("read V3 IR");
+
+    let scratch = tempfile::tempdir().expect("private scratch");
+    let mut policy = ProverConfig::mapped_key_and_cosets();
+    policy.spill_dir = Some(scratch.path().to_owned());
+    let context = ProverContext::new(policy);
+    let encoded = read("keys/minimal.prover");
+    let decode = |bytes, context: &ProverContext| {
+        ProverKey::<zkir_v3::IrSource>::read_tagged_with_context(bytes, context)
+    };
+    let token = CancelToken::new();
+    token.cancel();
+    let cancelled = context.clone().with_cancel(token);
+    assert!(decode(encoded.as_slice(), &cancelled).is_err());
+    assert!(decode(&encoded[..encoded.len() - 1], &context).is_err());
+    let mut trailing = encoded.clone();
+    trailing.push(0);
+    assert!(decode(trailing.as_slice(), &context).is_err());
+
+    let file =
+        std::fs::File::open(format!("{FIXTURE}/keys/minimal.prover")).expect("open prover key");
+    let prover = ProverKey::read_tagged_with_context(std::io::BufReader::new(file), &context)
+        .expect("decode the key directly from the file");
+    assert!(prover.init().is_err());
+    assert!(prover.init_with_context(&ProverContext::default()).is_err());
+    assert!(prover.init_with_context(&cancelled).is_err());
+
+    let (proof, _) = preimage
+        .prove_with_decoded_key(
+            StdRng::seed_from_u64(42),
+            &params,
+            &ir,
+            prover,
+            &key,
+            &context,
+        )
+        .await
+        .expect("prove and self-verify with the streamed key");
+    let mut inputs = vec![preimage.binding_input];
+    if let Some((commitment, _)) = preimage.communications_commitment {
+        inputs.push(commitment);
+    }
+    inputs.extend(preimage.public_transcript_inputs.iter().copied());
+    inputs.extend(preimage.public_transcript_outputs.iter().copied());
+    key.verify(&verifier, &proof, inputs.into_iter())
+        .expect("independently verify using the portable verifier");
+    assert!(
+        scratch
+            .path()
+            .read_dir()
+            .expect("inspect scratch")
+            .next()
+            .is_none()
+    );
+}
