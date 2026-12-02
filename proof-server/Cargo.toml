@@ -14,7 +14,7 @@ ledger = { path = "../ledger", package = "midnight-ledger-v9", default-features 
 zswap = { path = "../zswap", package = "midnight-zswap" }
 base-crypto = { path = "../base-crypto", package = "midnight-base-crypto" }
 transient-crypto = { path = "../transient-crypto", package = "midnight-transient-crypto" }
-midnight-proofs = { version = "^0.8.2", git = "https://github.com/betsudo/midnight-zk", rev = "5786772af5e70bde1114f1ec1ca95be46644d0b1" }
+midnight-proofs = { version = "^0.8.2", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef" }
 storage = { path = "../storage", package = "midnight-storage" }
 serialize = { path = "../serialize", package = "midnight-serialize" }
 
@@ -56,7 +56,7 @@ reqwest = { version = "^0.13.4", default-features = false, features = ["json", "
 serde_json = "1.0.140"
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-midnight-curves = { version = "0.3.1", git = "https://github.com/betsudo/midnight-zk", rev = "5786772af5e70bde1114f1ec1ca95be46644d0b1" }
-midnight-proofs = { version = "^0.8.2", git = "https://github.com/betsudo/midnight-zk", rev = "5786772af5e70bde1114f1ec1ca95be46644d0b1", features = ["bench-internal"] }
+midnight-curves = { version = "0.3.1", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef" }
+midnight-proofs = { version = "^0.8.2", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef", features = ["bench-internal"] }
 rand_chacha = "0.3.1"
 tempfile = "3.20"
