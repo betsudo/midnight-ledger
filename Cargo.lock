@@ -606,7 +606,7 @@ dependencies = [
 [[package]]
 name = "blake2b_halo2"
 version = "0.2.0"
-source = "git+https://github.com/betsudo/midnight-zk?rev=397eb8b2f9b58508d9493e66d9fb09e547161106#397eb8b2f9b58508d9493e66d9fb09e547161106"
+source = "git+https://github.com/betsudo/midnight-zk?rev=39ced98cf768156b58d28c3d076e5bc229b1bb82#39ced98cf768156b58d28c3d076e5bc229b1bb82"
 dependencies = [
  "blake2b_simd",
  "ff 0.13.1",
@@ -3185,7 +3185,7 @@ dependencies = [
 [[package]]
 name = "midnight-circuits"
 version = "7.3.0"
-source = "git+https://github.com/betsudo/midnight-zk?rev=397eb8b2f9b58508d9493e66d9fb09e547161106#397eb8b2f9b58508d9493e66d9fb09e547161106"
+source = "git+https://github.com/betsudo/midnight-zk?rev=39ced98cf768156b58d28c3d076e5bc229b1bb82#39ced98cf768156b58d28c3d076e5bc229b1bb82"
 dependencies = [
  "base64 0.13.1",
  "ff 0.13.1",
@@ -3255,7 +3255,7 @@ dependencies = [
 [[package]]
 name = "midnight-curves"
 version = "0.3.1"
-source = "git+https://github.com/betsudo/midnight-zk?rev=397eb8b2f9b58508d9493e66d9fb09e547161106#397eb8b2f9b58508d9493e66d9fb09e547161106"
+source = "git+https://github.com/betsudo/midnight-zk?rev=39ced98cf768156b58d28c3d076e5bc229b1bb82#39ced98cf768156b58d28c3d076e5bc229b1bb82"
 dependencies = [
  "bitvec",
  "blst",
@@ -3532,7 +3532,7 @@ dependencies = [
 [[package]]
 name = "midnight-proofs"
 version = "0.8.2"
-source = "git+https://github.com/betsudo/midnight-zk?rev=397eb8b2f9b58508d9493e66d9fb09e547161106#397eb8b2f9b58508d9493e66d9fb09e547161106"
+source = "git+https://github.com/betsudo/midnight-zk?rev=39ced98cf768156b58d28c3d076e5bc229b1bb82#39ced98cf768156b58d28c3d076e5bc229b1bb82"
 dependencies = [
  "blake2b_simd",
  "criterion 0.7.0",
@@ -3785,7 +3785,7 @@ dependencies = [
 [[package]]
 name = "midnight-zk-stdlib"
 version = "2.4.0"
-source = "git+https://github.com/betsudo/midnight-zk?rev=397eb8b2f9b58508d9493e66d9fb09e547161106#397eb8b2f9b58508d9493e66d9fb09e547161106"
+source = "git+https://github.com/betsudo/midnight-zk?rev=39ced98cf768156b58d28c3d076e5bc229b1bb82#39ced98cf768156b58d28c3d076e5bc229b1bb82"
 dependencies = [
  "base64 0.13.1",
  "bincode 2.0.1",
@@ -5535,7 +5535,7 @@ dependencies = [
 [[package]]
 name = "sha3-circuit"
 version = "0.2.0"
-source = "git+https://github.com/betsudo/midnight-zk?rev=397eb8b2f9b58508d9493e66d9fb09e547161106#397eb8b2f9b58508d9493e66d9fb09e547161106"
+source = "git+https://github.com/betsudo/midnight-zk?rev=39ced98cf768156b58d28c3d076e5bc229b1bb82#39ced98cf768156b58d28c3d076e5bc229b1bb82"
 dependencies = [
  "blake2b_simd",
  "ff 0.13.1",
