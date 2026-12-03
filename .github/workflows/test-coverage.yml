@@ -65,7 +65,7 @@ jobs:
       - name: Check test coverage
         run: |
           export CARGO_INCREMENTAL=0
-          export RUSTFLAGS='-Cinstrument-coverage'
+          export RUSTFLAGS='-Cinstrument-coverage --cfg curve25519_dalek_backend="serial"'
           export LLVM_PROFILE_FILE='cargo-test-%p-%m.profraw'
           nix develop -c cargo test --all --all-features --verbose -- --nocapture --test-threads=1
 

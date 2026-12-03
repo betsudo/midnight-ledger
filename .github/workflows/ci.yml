@@ -109,7 +109,7 @@ jobs:
         run: MIDNIGHT_LEDGER_EXPERIMENTAL=1 MIDNIGHT_PP='' cargo doc --all-features --no-deps
 
       - name: Cargo audit
-        run: MIDNIGHT_LEDGER_EXPERIMENTAL=1 nix develop .#ci-tools -c cargo audit
+        run: MIDNIGHT_LEDGER_EXPERIMENTAL=1 nix develop .#ci-tools -c bash scripts/audit-dependencies.sh
 
       - name: Report disk usage
         if: always()
