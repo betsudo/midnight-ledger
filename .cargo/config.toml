@@ -4,3 +4,7 @@
 # server sidesteps this by proving on a `spawn_blocking` thread; local tests
 # (`#[tokio::test]`) run proving on the test-harness thread, so raise its stack.
 RUST_MIN_STACK = "67108864"
+
+# RustSec RUSTSEC-2026-0620 affects Dalek 4.1.3 only under its AVX-512 backend.
+[target.'cfg(target_arch = "x86_64")']
+rustflags = ["--cfg", 'curve25519_dalek_backend="serial"']
