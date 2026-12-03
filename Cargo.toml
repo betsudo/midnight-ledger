@@ -72,10 +72,10 @@ panic = "abort"
 [patch.crates-io]
 # The released Ledger9 proof line is 0.8.2. Pin the reviewed native-storage
 # change by commit so checkout branch changes cannot silently drop the patch.
-midnight-proofs = { git = "https://github.com/betsudo/midnight-zk", rev = "642734def83fcaa7c55c2f86976d00ed2af0ff77" }
-midnight-circuits = { git = "https://github.com/betsudo/midnight-zk", rev = "642734def83fcaa7c55c2f86976d00ed2af0ff77" }
-midnight-zk-stdlib = { git = "https://github.com/betsudo/midnight-zk", rev = "642734def83fcaa7c55c2f86976d00ed2af0ff77" }
-midnight-curves = { git = "https://github.com/betsudo/midnight-zk", rev = "642734def83fcaa7c55c2f86976d00ed2af0ff77" }
+midnight-proofs = { git = "https://github.com/betsudo/midnight-zk", rev = "33b39fa72b806bb398f499fcd9f761b526c9aae6" }
+midnight-circuits = { git = "https://github.com/betsudo/midnight-zk", rev = "33b39fa72b806bb398f499fcd9f761b526c9aae6" }
+midnight-zk-stdlib = { git = "https://github.com/betsudo/midnight-zk", rev = "33b39fa72b806bb398f499fcd9f761b526c9aae6" }
+midnight-curves = { git = "https://github.com/betsudo/midnight-zk", rev = "33b39fa72b806bb398f499fcd9f761b526c9aae6" }
 midnight-zkir = { git = "https://github.com/betsudo/midnight-zkir", rev = "3e980fbe86aa3907c5ed1f3af7a359cc97454428" }
 midnight-base-crypto = { path = "base-crypto" }
 midnight-serialize = { path = "serialize" }
