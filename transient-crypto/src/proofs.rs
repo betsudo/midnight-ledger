@@ -343,6 +343,58 @@ impl ParamsVerifier {
     pub fn read<R: Read>(reader: R) -> io::Result<Self> {
         Ok(ParamsProver::read(reader)?.as_verifier())
     }
+
+    /// Open an exact-domain portable Ledger 9 verifier fixture by checking its
+    /// size and its two G2 encodings against the embedded Ledger SRS.
+    ///
+    /// The portable layout stores a four-byte little-endian domain, two
+    /// 96-byte-per-point G1 bases, then two 192-byte G2 points. This reader
+    /// seeks over both G1 bases. Authenticate the prover SRS separately when
+    /// using those bases to produce a proof.
+    pub fn read_staged_portable<R: Read + Seek>(mut reader: R, expected_k: u8) -> io::Result<Self> {
+        use group::prime::PrimeCurveAffine;
+        use midnight_curves::{G1Projective, G2Affine, G2Projective, serde_traits::SerdeObject};
+        use midnight_proofs::utils::helpers::byte_length;
+        use std::io::SeekFrom;
+
+        let g1_bytes = byte_length::<G1Projective>(SerdeFormat::RawBytes) as u64;
+        let g2_bytes = byte_length::<G2Projective>(SerdeFormat::RawBytes);
+        let tail_bytes = 2 * g2_bytes;
+        let invalid = |message| io::Error::new(io::ErrorKind::InvalidData, message);
+
+        let mut header = [0; 4];
+        reader.seek(SeekFrom::Start(0))?;
+        reader.read_exact(&mut header)?;
+        let k = u32::from_le_bytes(header);
+        if k != u32::from(expected_k) {
+            return Err(invalid("wrong portable verifier SRS domain"));
+        }
+
+        let g2_offset = 1u64
+            .checked_shl(k)
+            .and_then(|points| points.checked_mul(2 * g1_bytes))
+            .and_then(|bytes| bytes.checked_add(header.len() as u64))
+            .ok_or_else(|| invalid("portable verifier SRS layout overflows"))?;
+        let expected_len = g2_offset
+            .checked_add(tail_bytes as u64)
+            .ok_or_else(|| invalid("portable verifier SRS length overflows"))?;
+        if reader.seek(SeekFrom::End(0))? != expected_len {
+            return Err(invalid("wrong portable verifier SRS length"));
+        }
+
+        let mut tail = vec![0; tail_bytes];
+        reader.seek(SeekFrom::Start(g2_offset))?;
+        reader.read_exact(&mut tail)?;
+        if tail != PARAMS_VERIFIER_RAW[PARAMS_VERIFIER_RAW.len() - tail_bytes..] {
+            return Err(invalid("portable verifier SRS G2 pin mismatch"));
+        }
+        let (g2, mut s_g2) = tail.split_at(g2_bytes);
+        if G2Affine::from_raw_bytes(g2) != Some(G2Affine::generator()) {
+            return Err(invalid("wrong portable verifier SRS generator"));
+        }
+        let verifier = ParamsVerifierKZG::read(&mut s_g2, SerdeFormat::RawBytes)?;
+        Ok(Self(Arc::new(verifier)))
+    }
 }
 
 const PARAMS_VERIFIER_RAW: &[u8] = include_bytes!("../static/bls_midnight_2p14");
@@ -353,6 +405,40 @@ lazy_static! {
     /// Note that using this *will* embed these into the binary at compile time, if that's not what
     /// you want, please use `ParamsVerifier::read` instead.
     pub static ref PARAMS_VERIFIER: ParamsVerifier = ParamsVerifier::read(PARAMS_VERIFIER_RAW).expect("Static verifier parameters should be valid.");
+}
+
+#[cfg(test)]
+mod portable_verifier_srs_tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn staged_reader_matches_the_released_verifier() {
+        let staged =
+            ParamsVerifier::read_staged_portable(Cursor::new(PARAMS_VERIFIER_RAW), 14).unwrap();
+        let eager = ParamsVerifier::read(PARAMS_VERIFIER_RAW).unwrap();
+        assert_eq!(staged.0.s_g2(), eager.0.s_g2());
+    }
+
+    #[test]
+    fn staged_reader_checks_domain_length_and_pin() {
+        let mut srs = PARAMS_VERIFIER_RAW.to_vec();
+        let read = |srs: &[u8], k| ParamsVerifier::read_staged_portable(Cursor::new(srs), k);
+        assert!(read(&srs, 13).is_err());
+        assert!(read(&srs[..srs.len() - 1], 14).is_err());
+        srs.push(0);
+        assert!(read(&srs, 14).is_err());
+        srs.pop();
+
+        let last = srs.len() - 1;
+        srs[last] ^= 1;
+        assert!(read(&srs, 14).is_err());
+        srs[last] ^= 1;
+        assert!(read(&srs, 14).is_ok());
+
+        srs[..4].copy_from_slice(&u32::from(u8::MAX).to_le_bytes());
+        assert!(read(&srs, u8::MAX).is_err());
+    }
 }
 
 /// A zero-knowledge proof.
