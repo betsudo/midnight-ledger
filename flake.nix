@@ -62,6 +62,7 @@
         };
         isDarwin = pkgs.lib.hasSuffix "-darwin" system;
         rustWorkspaceSrc = inclusive.lib.inclusive ./. [
+          ./.cargo/config.toml
           ./Cargo.toml
           ./Cargo.lock
           ./static
@@ -545,6 +546,7 @@
               rust.stable.cargo
               rust.stable.rustc
               pkgs.git
+              pkgs.jq
               pkgs.cargo-spellcheck
               cargo-audit
             ];
