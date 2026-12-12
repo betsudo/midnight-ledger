@@ -29,12 +29,12 @@ storage-core = { version = "1.2.3", path = "../storage-core", package = "midnigh
 
 ff = "^0.13.1"
 group = "^0.13.0"
-midnight-curves = { version = "^0.3.1", git = "https://github.com/betsudo/midnight-zk", rev = "bca8db4d9e2c1ecaa5d1db5ba7a201935b6c6c8a" }
+midnight-curves = { version = "^0.3.1", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef" }
 # Native storage is enabled only by this crate's `native-memory` feature.
 # The forwarded proofs feature remains heap-only on Wasm.
-midnight-proofs = { version = "^0.8.2", git = "https://github.com/betsudo/midnight-zk", rev = "bca8db4d9e2c1ecaa5d1db5ba7a201935b6c6c8a" }
-midnight-circuits = { version = "^7.3.0", git = "https://github.com/betsudo/midnight-zk", rev = "bca8db4d9e2c1ecaa5d1db5ba7a201935b6c6c8a" }
-midnight-zk-stdlib = { version = "^2.4.0", git = "https://github.com/betsudo/midnight-zk", rev = "bca8db4d9e2c1ecaa5d1db5ba7a201935b6c6c8a" }
+midnight-proofs = { version = "^0.8.2", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef" }
+midnight-circuits = { version = "^7.3.0", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef" }
+midnight-zk-stdlib = { version = "^2.4.0", git = "https://github.com/betsudo/midnight-zk", rev = "96834aaca24b561053343bf50b4fc1743ddc26ef" }
 anyhow = { version = "^1.0.102" }
 lru = "0.18.0"
 # Keep native storage dependencies in a target-specific table so they cannot
