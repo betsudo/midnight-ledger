@@ -364,7 +364,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           cd proof-server
-          nix develop .#ci -c cargo test --release --locked --features native-memory --test zkir3_mapped_params -- --nocapture --test-threads=1
+          nix develop .#ci -c cargo test --release --locked --features native-memory --test zkir3_mapped_params --test request_cancellation -- --nocapture --test-threads=1
 
       - name: Upload Artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

@@ -93,6 +93,22 @@ fn lock_with_context<'a, T>(
     }
 }
 
+#[cfg(feature = "native-memory")]
+fn prepared_key<T>(
+    key: &Arc<T>,
+    prepared: &ProverConfig,
+    requested: &ProverConfig,
+    context: Option<&ProverContext>,
+) -> Result<Arc<T>, ProvingError> {
+    if prepared != requested {
+        return Err(anyhow::anyhow!(
+            "the decoded prover key requires its preparation policy"
+        ));
+    }
+    check_key_cancelled(context, "prover_key.init")?;
+    Ok(key.clone())
+}
+
 impl<T: Zkir> InnerProverKey<T> {
     fn try_cache(&mut self) {
         let hash = match self {
@@ -128,6 +144,12 @@ impl<T: Zkir> ProverKey<T> {
             }
             InnerProverKey::Invalid(_) => {
                 return Err(anyhow::anyhow!("known invalid verifier key"));
+            }
+            #[cfg(feature = "native-memory")]
+            InnerProverKey::PolicyDecoded { .. } => {
+                return Err(anyhow::anyhow!(
+                    "the decoded prover key requires its preparation policy"
+                ));
             }
             InnerProverKey::Uninitialized(data) => data.clone(),
         };
@@ -191,6 +213,13 @@ impl<T: Zkir> ProverKey<T> {
         let data = {
             let mutex = lock_with_context(&self.0, context, "prover_key.lock")?;
             match &*mutex {
+                #[cfg(feature = "native-memory")]
+                InnerProverKey::PolicyDecoded {
+                    key,
+                    policy: prepared,
+                } => {
+                    return prepared_key(key, prepared, policy, context);
+                }
                 InnerProverKey::Uninitialized(data) => data.clone(),
                 InnerProverKey::Invalid(_) => {
                     return Err(anyhow::anyhow!("known invalid prover key"));
@@ -230,6 +259,13 @@ impl<T: Zkir> ProverKey<T> {
         // reader, preserving the old exclusion with legacy `init()`.
         let mutex = lock_with_context(&self.0, context, "prover_key.lock")?;
         match &*mutex {
+            #[cfg(feature = "native-memory")]
+            InnerProverKey::PolicyDecoded {
+                key,
+                policy: prepared,
+            } => {
+                return prepared_key(key, prepared, policy, context);
+            }
             InnerProverKey::Uninitialized(_) => {}
             InnerProverKey::Invalid(_) => {
                 return Err(anyhow::anyhow!("known invalid prover key"));
@@ -333,6 +369,8 @@ impl<T: Zkir> ProverKey<T> {
                 writer.write_all(data)?;
                 Ok(())
             }
+            #[cfg(feature = "native-memory")]
+            InnerProverKey::PolicyDecoded { key, .. } => T::write_raw_pk(&mut writer, key),
             InnerProverKey::Initialized(key) => T::write_raw_pk(&mut writer, key),
         }
     }
